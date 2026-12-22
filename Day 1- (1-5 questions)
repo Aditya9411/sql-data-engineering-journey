@@ -1,0 +1,265 @@
+# SQL Interview Questions – Day 01
+
+Welcome to my **Daily SQL Interview Preparation Series!** 🚀
+
+As part of my SQL learning and interview preparation journey, I'll be solving and sharing **5 SQL questions every day**, covering basic to advanced concepts.
+
+**Day 01 | 22 December 2026**
+
+**Topics Covered:** Subqueries, Aggregations, GROUP BY, HAVING, Self Joins, Date Functions
+
+---
+
+## 1. Find the Second Highest Salary from the Employees Table
+
+**Problem Statement:**
+
+Write a SQL query to find the second highest distinct salary from the `employees` table.
+
+### SQL Solution
+
+```sql
+SELECT MAX(salary) AS SecondHighestSalary
+FROM employees
+WHERE salary < (
+    SELECT MAX(salary)
+    FROM employees
+);
+```
+
+### Explanation
+
+1. The inner query `SELECT MAX(salary)` finds the highest salary.
+2. The `WHERE` condition excludes the highest salary.
+3. The outer `MAX(salary)` returns the second highest distinct salary.
+
+**Example:**
+
+| id | name | salary |
+|---|---|---|
+| 1 | John | 90000 |
+| 2 | Alice | 75000 |
+| 3 | Bob | 85000 |
+| 4 | David | 90000 |
+
+**Expected Output:**
+
+| SecondHighestSalary |
+|---|
+| 85000 |
+
+**Concepts:** Subquery, MAX(), Filtering
+
+**Interview Tip:** If multiple employees have the highest salary, this query still returns the second highest **distinct** salary. If fewer than two distinct non-NULL salaries exist, it returns NULL.
+
+---
+
+## 2. Find Duplicate Records in a Table
+
+**Problem Statement:**
+
+Write a SQL query to identify duplicate employee names.
+
+### SQL Solution
+
+```sql
+SELECT
+    name,
+    COUNT(*) AS duplicate_count
+FROM employees
+GROUP BY name
+HAVING COUNT(*) > 1;
+```
+
+### Explanation
+
+1. `GROUP BY name` groups employees with the same name.
+2. `COUNT(*)` counts records in each group.
+3. `HAVING COUNT(*) > 1` filters groups appearing more than once.
+
+**Example:**
+
+| id | name |
+|---|---|
+| 1 | John |
+| 2 | Alice |
+| 3 | John |
+| 4 | Bob |
+| 5 | Alice |
+
+**Expected Output:**
+
+| name | duplicate_count |
+|---|---|
+| John | 2 |
+| Alice | 2 |
+
+**Concepts:** GROUP BY, COUNT(), HAVING
+
+**Interview Tip:** `WHERE` filters individual rows before grouping, whereas `HAVING` filters groups after aggregation. Duplicate names do not necessarily mean duplicate employee records; the duplicate definition depends on the business requirement.
+
+---
+
+## 3. Find Employees Who Earn More Than Their Manager
+
+**Problem Statement:**
+
+Write a SQL query to retrieve employees whose salary is higher than their manager's salary.
+
+### SQL Solution
+
+```sql
+SELECT
+    e.name AS Employee,
+    e.salary AS EmployeeSalary,
+    m.name AS Manager,
+    m.salary AS ManagerSalary
+FROM employees e
+JOIN employees m
+    ON e.manager_id = m.id
+WHERE e.salary > m.salary;
+```
+
+### Explanation
+
+1. We use a **Self Join** because employees and managers are stored in the same table.
+2. `e` represents the employee record.
+3. `m` represents the manager record.
+4. `e.manager_id = m.id` establishes the employee-manager relationship.
+5. `WHERE e.salary > m.salary` returns employees earning more than their managers.
+
+**Example:**
+
+| id | name | salary | manager_id |
+|---|---|---|---|
+| 1 | John | 90000 | NULL |
+| 2 | Alice | 95000 | 1 |
+| 3 | Bob | 70000 | 1 |
+| 4 | David | 100000 | 2 |
+
+**Expected Output:**
+
+| Employee | EmployeeSalary | Manager | ManagerSalary |
+|---|---|---|---|
+| Alice | 95000 | John | 90000 |
+| David | 100000 | Alice | 95000 |
+
+**Concepts:** Self Join, INNER JOIN, Table Aliases
+
+**Interview Tip:** A Self Join joins a table with itself using different aliases. The INNER JOIN also excludes employees without a matching manager record.
+
+---
+
+## 4. Count Employees in Departments Having More Than 5 Employees
+
+**Problem Statement:**
+
+Write a SQL query to find departments having more than five employees.
+
+### SQL Solution
+
+```sql
+SELECT
+    department_id,
+    COUNT(*) AS num_employees
+FROM employees
+GROUP BY department_id
+HAVING COUNT(*) > 5;
+```
+
+### Explanation
+
+1. `GROUP BY department_id` groups employees department-wise.
+2. `COUNT(*)` calculates the number of employees in each department.
+3. `HAVING COUNT(*) > 5` returns only departments containing more than five employees.
+
+**Example:**
+
+| department_id | Employee Count |
+|---|---|
+| 101 | 8 |
+| 102 | 3 |
+| 103 | 6 |
+| 104 | 5 |
+
+**Expected Output:**
+
+| department_id | num_employees |
+|---|---|
+| 101 | 8 |
+| 103 | 6 |
+
+**Concepts:** Aggregation, GROUP BY, HAVING
+
+**Interview Tip:** Use `HAVING` when filtering aggregated results, such as departments with more than five employees.
+
+---
+
+## 5. Find Employees Who Joined in the Last 6 Months
+
+**Problem Statement:**
+
+Write a SQL query to retrieve employees who joined within the last six calendar months.
+
+### SQL Solution (PostgreSQL)
+
+```sql
+SELECT *
+FROM employees
+WHERE join_date BETWEEN
+    CURRENT_DATE - INTERVAL '6 months'
+    AND CURRENT_DATE;
+```
+
+### Explanation
+
+1. `CURRENT_DATE` returns today's date.
+2. `INTERVAL '6 months'` represents a six-calendar-month period.
+3. Subtracting this interval calculates the starting date.
+4. `BETWEEN` returns employees whose joining dates fall within the specified range, including both boundaries.
+
+**Example:**
+
+Assume today's date is `2026-12-22`.
+
+| id | name | join_date |
+|---|---|---|
+| 1 | John | 2026-02-10 |
+| 2 | Alice | 2026-09-15 |
+| 3 | Bob | 2026-07-20 |
+| 4 | David | 2025-12-01 |
+
+**Expected Output:**
+
+| id | name | join_date |
+|---|---|---|
+| 2 | Alice | 2026-09-15 |
+| 3 | Bob | 2026-07-20 |
+
+**Concepts:** Date Functions, INTERVAL, BETWEEN
+
+**Interview Tip:** Date syntax varies across databases. PostgreSQL supports `INTERVAL '6 months'`, while SQL Server commonly uses `DATEADD(MONTH, -6, GETDATE())`. For timestamp columns, consider whether the requirement means the last six calendar months or the last six months to the current moment.
+
+---
+
+## Day 01 – Key Takeaways
+
+| SQL Concept | What I Learned |
+|---|---|
+| Subqueries | Using nested queries to calculate values |
+| MAX() | Finding maximum and second highest values |
+| GROUP BY | Grouping rows based on column values |
+| HAVING | Filtering aggregated results |
+| Self Join | Comparing records within the same table |
+| COUNT() | Counting records in groups |
+| Date Functions | Filtering records based on date ranges |
+
+### What's Next?
+
+**Day 02:** More SQL interview questions covering JOINs, Window Functions, CTEs, and Ranking Functions.
+
+My goal is to build a consistent SQL practice repository while strengthening my data engineering and SQL problem-solving skills.
+
+**5 SQL Questions Every Day | Learn • Practice • Improve**
+
+#SQL #DataEngineering #SQLInterview #PostgreSQL #100DaysOfCode
