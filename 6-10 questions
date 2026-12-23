@@ -1,0 +1,339 @@
+
+# SQL Interview Preparation — Day 02
+
+**Questions 6–10 | Intermediate to Advanced SQL**
+
+This repository documents my daily SQL interview preparation. Each question includes the SQL solution, an explanation, and the key concepts involved.
+
+---
+
+## Question 6: Find Departments With No Employees
+
+**Problem Statement:**
+
+Write a SQL query to identify departments that do not have any employees assigned to them.
+
+### SQL Query
+
+```sql
+SELECT d.department_name
+FROM departments d
+LEFT JOIN employees e
+    ON d.department_id = e.department_id
+WHERE e.id IS NULL;
+```
+
+### Explanation
+
+1. `LEFT JOIN` returns all departments, including those without matching employees.
+2. Departments without employees receive `NULL` values for employee columns.
+3. `WHERE e.id IS NULL` filters departments with no matching employees.
+
+### Example Output
+
+| department_name |
+|---|
+| Marketing |
+| Legal |
+
+### Key Concepts
+
+- LEFT JOIN
+- NULL handling
+- Finding unmatched records
+
+**Interview Tip:** We can also solve this problem using `NOT EXISTS`, which is a common alternative for finding missing relationships.
+
+---
+
+## Question 7: Find the Median Salary
+
+**Problem Statement:**
+
+Write a SQL query to calculate the median salary of employees.
+
+The median is the middle value when salaries are sorted. For an even number of employees, it is the average of the two middle salaries.
+
+### SQL Query (MySQL 8+)
+
+```sql
+WITH ranked_salaries AS (
+    SELECT
+        salary,
+        ROW_NUMBER() OVER (ORDER BY salary) AS rn,
+        COUNT(*) OVER () AS total_count
+    FROM employees
+    WHERE salary IS NOT NULL
+)
+SELECT AVG(salary) AS median_salary
+FROM ranked_salaries
+WHERE rn IN (
+    FLOOR((total_count + 1) / 2),
+    FLOOR((total_count + 2) / 2)
+);
+```
+
+### Explanation
+
+1. `ROW_NUMBER()` assigns a position to each salary in ascending order.
+2. `COUNT(*) OVER ()` calculates the total number of non-NULL salaries.
+3. `FLOOR()` identifies the middle position or positions.
+4. `AVG()` returns the median salary.
+
+### Example
+
+| salary |
+|---|
+| 30000 |
+| 40000 |
+| 50000 |
+| 60000 |
+
+Median = (40000 + 50000) / 2 = **45000**
+
+### Key Concepts
+
+- Window functions
+- ROW_NUMBER()
+- COUNT() OVER()
+- Aggregate functions
+- Median calculation
+
+**Interview Tip:** Median is different from average. Average considers all values, whereas median represents the middle of the sorted dataset.
+
+---
+
+## Question 8: Running Total of Salaries by Department
+
+**Problem Statement:**
+
+Calculate the cumulative salary total for employees within each department.
+
+### SQL Query
+
+```sql
+SELECT
+    name,
+    department_id,
+    salary,
+    SUM(salary) OVER (
+        PARTITION BY department_id
+        ORDER BY id
+        ROWS BETWEEN UNBOUNDED PRECEDING
+        AND CURRENT ROW
+    ) AS running_total
+FROM employees;
+```
+
+### Explanation
+
+1. `SUM(salary)` calculates the cumulative total.
+2. `PARTITION BY department_id` creates separate calculations for each department.
+3. `ORDER BY id` determines the order in which salaries accumulate.
+4. `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` includes all previous rows and the current row within the department.
+
+### Example Output
+
+| name | department_id | salary | running_total |
+|---|---|---|---|
+| John | 10 | 30000 | 30000 |
+| Alice | 10 | 40000 | 70000 |
+| Bob | 10 | 50000 | 120000 |
+| David | 20 | 60000 | 60000 |
+
+### Key Concepts
+
+- SUM() OVER()
+- PARTITION BY
+- ORDER BY
+- Window frames
+- Cumulative aggregation
+
+**Interview Tip:** Unlike `GROUP BY`, window functions preserve individual employee records while performing calculations.
+
+---
+
+## Question 9: Find the Longest Consecutive Daily Login Streak
+
+**Problem Statement:**
+
+Find the longest number of consecutive days each user has logged in.
+
+### SQL Query (MySQL 8+)
+
+```sql
+WITH distinct_logins AS (
+    SELECT DISTINCT
+        user_id,
+        DATE(login_date) AS login_date
+    FROM user_logins
+),
+login_dates AS (
+    SELECT
+        user_id,
+        login_date,
+        DATE_SUB(
+            login_date,
+            INTERVAL ROW_NUMBER() OVER (
+                PARTITION BY user_id
+                ORDER BY login_date
+            ) DAY
+        ) AS grp
+    FROM distinct_logins
+),
+streaks AS (
+    SELECT
+        user_id,
+        COUNT(*) AS streak_length,
+        MIN(login_date) AS start_date,
+        MAX(login_date) AS end_date
+    FROM login_dates
+    GROUP BY user_id, grp
+),
+ranked_streaks AS (
+    SELECT
+        *,
+        ROW_NUMBER() OVER (
+            PARTITION BY user_id
+            ORDER BY streak_length DESC, end_date DESC
+        ) AS rn
+    FROM streaks
+)
+SELECT
+    user_id,
+    streak_length,
+    start_date,
+    end_date
+FROM ranked_streaks
+WHERE rn = 1
+ORDER BY streak_length DESC;
+```
+
+### Explanation
+
+1. `DISTINCT` removes multiple logins occurring on the same day.
+2. `ROW_NUMBER()` assigns sequential numbers to each user's login dates.
+3. `DATE_SUB()` subtracts the row number in days from each login date.
+4. Consecutive dates produce the same calculated group value.
+5. `GROUP BY user_id, grp` identifies individual streaks.
+6. `COUNT(*)` calculates each streak's length.
+7. The final `ROW_NUMBER()` selects the longest streak for each user.
+
+### Example Output
+
+| user_id | streak_length | start_date | end_date |
+|---|---|---|---|
+| 101 | 5 | 2026-01-01 | 2026-01-05 |
+| 102 | 3 | 2026-01-02 | 2026-01-04 |
+
+### Key Concepts
+
+- Common Table Expressions (CTEs)
+- ROW_NUMBER()
+- Date arithmetic
+- Gaps and Islands problem
+- Ranking
+
+**Interview Tip:** This is a classic *Gaps and Islands* SQL problem, frequently used to test window functions and consecutive-record analysis.
+
+---
+
+## Question 10: Recursive Query to Find the Employee Reporting Hierarchy
+
+**Problem Statement:**
+
+Write a recursive SQL query to retrieve the employee hierarchy, starting from top-level managers and continuing through their reporting employees.
+
+### SQL Query
+
+```sql
+WITH RECURSIVE reporting_chain AS (
+    SELECT
+        id,
+        name,
+        manager_id,
+        1 AS level
+    FROM employees
+    WHERE manager_id IS NULL
+
+    UNION ALL
+
+    SELECT
+        e.id,
+        e.name,
+        e.manager_id,
+        rc.level + 1
+    FROM employees e
+    JOIN reporting_chain rc
+        ON e.manager_id = rc.id
+)
+SELECT *
+FROM reporting_chain
+ORDER BY level, id;
+```
+
+### Explanation
+
+1. `WITH RECURSIVE` creates a recursive Common Table Expression.
+2. The anchor query selects employees without a manager, typically top-level executives.
+3. `1 AS level` assigns the first hierarchy level.
+4. `UNION ALL` combines the anchor and recursive results.
+5. The recursive query joins employees with their managers already present in the CTE.
+6. `rc.level + 1` increases the hierarchy level for each reporting layer.
+7. Recursion continues until no additional employees are found.
+
+### Example Output
+
+| id | name | manager_id | level |
+|---|---|---|---|
+| 1 | CEO | NULL | 1 |
+| 2 | Manager A | 1 | 2 |
+| 3 | Manager B | 1 | 2 |
+| 4 | Employee A | 2 | 3 |
+| 5 | Employee B | 3 | 3 |
+
+### Key Concepts
+
+- Recursive CTE
+- Anchor query
+- Recursive query
+- UNION ALL
+- Self-joins
+- Hierarchical data
+
+**Interview Tip:** Recursive CTEs are commonly used for employee hierarchies, organizational structures, category trees, and parent-child relationships.
+
+**Important:** This query traverses the organization from top-level managers downward. It does not display every employee's individual chain of managers upward. It also assumes a valid, acyclic reporting hierarchy.
+
+---
+
+## Day 02 — Key Learnings
+
+| Question | SQL Concept | Difficulty |
+|---|---|---|
+| 6 | LEFT JOIN and NULL | Easy |
+| 7 | Median and Window Functions | Medium |
+| 8 | Running Total | Medium |
+| 9 | Gaps and Islands | Hard |
+| 10 | Recursive CTE | Hard |
+
+### Today's Progress
+
+**5 SQL interview questions completed.**
+
+Topics covered:
+
+- Joins and unmatched records
+- Median calculations
+- Window functions
+- Cumulative aggregations
+- Consecutive date analysis
+- Recursive queries and hierarchies
+
+### Goal
+
+Solve **5 SQL interview questions every day** and build a structured GitHub repository documenting solutions, explanations, and important interview concepts.
+
+**Day 02 Complete — Questions 6–10.**
+
+#SQL #DataEngineering #SQLInterview #WindowFunctions #RecursiveCTE #100DaysOfCode
