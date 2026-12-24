@@ -1,0 +1,213 @@
+
+-- ============================================================
+-- Day 11: Find Missing IDs in a Sequence
+-- Topic: NOT EXISTS, Correlated Subquery, Recursive CTE
+-- Difficulty: Intermediate
+-- ============================================================
+
+-- PROBLEM STATEMENT
+-- Find missing employee IDs from the employees table.
+--
+-- Example:
+-- Existing IDs: 1, 2, 3, 5, 6, 8
+-- Missing IDs within the existing range: 4, 7
+
+
+-- ============================================================
+-- STEP 1: CREATE TABLE
+-- ============================================================
+
+CREATE TABLE employees (
+    id INT PRIMARY KEY,
+    name VARCHAR(50)
+);
+
+
+-- ============================================================
+-- STEP 2: INSERT SAMPLE DATA
+-- ============================================================
+
+INSERT INTO employees (id, name)
+VALUES
+(1, 'John'),
+(2, 'Alice'),
+(3, 'Bob'),
+(5, 'David'),
+(6, 'Emma'),
+(8, 'Michael');
+
+
+-- ============================================================
+-- STEP 3: VIEW DATA
+-- ============================================================
+
+SELECT *
+FROM employees
+ORDER BY id;
+
+
+-- ============================================================
+-- APPROACH 1: USING NOT EXISTS
+-- ============================================================
+
+SELECT e1.id + 1 AS missing_id
+FROM employees e1
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM employees e2
+    WHERE e2.id = e1.id + 1
+)
+ORDER BY missing_id;
+
+
+-- EXPLANATION:
+--
+-- 1. FROM employees e1
+--    Reads each employee row.
+--
+-- 2. e1.id + 1
+--    Calculates the next expected ID.
+--
+-- 3. FROM employees e2
+--    Searches the same table for the next ID.
+--
+-- 4. WHERE e2.id = e1.id + 1
+--    Checks whether that next ID exists.
+--
+-- 5. SELECT 1
+--    Returns a constant for each matching row.
+--    EXISTS only checks whether a row is returned.
+--
+-- 6. NOT EXISTS
+--    Returns TRUE when no matching row exists.
+--
+-- 7. SELECT e1.id + 1
+--    Returns the missing next ID.
+
+
+-- EXECUTION FLOW:
+--
+-- Current ID | Next ID | Exists? | Result
+-- -----------|---------|---------|--------
+--     1      |    2    |   YES   | Skip
+--     2      |    3    |   YES   | Skip
+--     3      |    4    |   NO    | 4
+--     5      |    6    |   YES   | Skip
+--     6      |    7    |   NO    | 7
+--     8      |    9    |   NO    | 9
+--
+-- OUTPUT:
+-- 4
+-- 7
+-- 9
+--
+-- LIMITATIONS:
+-- 1. Returns 9 even though the maximum existing ID is 8.
+-- 2. Cannot identify every ID in consecutive missing ranges.
+
+
+-- ============================================================
+-- APPROACH 2: NOT EXISTS WITH MAX ID CHECK
+-- ============================================================
+
+SELECT e1.id + 1 AS missing_id
+FROM employees e1
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM employees e2
+    WHERE e2.id = e1.id + 1
+)
+AND e1.id + 1 < (
+    SELECT MAX(id)
+    FROM employees
+)
+ORDER BY missing_id;
+
+
+-- OUTPUT:
+-- 4
+-- 7
+--
+-- This avoids returning an ID beyond the maximum.
+-- However, it still misses consecutive missing IDs.
+
+
+-- ============================================================
+-- APPROACH 3: RECURSIVE CTE (COMPLETE SOLUTION)
+-- ============================================================
+
+WITH RECURSIVE numbers AS (
+    -- Anchor query: Start with the minimum ID
+    SELECT MIN(id) AS id
+    FROM employees
+
+    UNION ALL
+
+    -- Recursive query: Generate the next ID
+    SELECT id + 1
+    FROM numbers
+    WHERE id < (
+        SELECT MAX(id)
+        FROM employees
+    )
+)
+SELECT n.id AS missing_id
+FROM numbers n
+LEFT JOIN employees e
+    ON n.id = e.id
+WHERE e.id IS NULL
+ORDER BY n.id;
+
+
+-- EXPLANATION:
+--
+-- Step 1: MIN(id) finds the starting ID.
+--
+-- Step 2: Recursive CTE generates all IDs
+--         from MIN(id) to MAX(id).
+--
+-- Step 3: LEFT JOIN compares generated IDs
+--         with existing employee IDs.
+--
+-- Step 4: WHERE e.id IS NULL selects IDs
+--         that do not exist in employees.
+--
+-- OUTPUT:
+-- 4
+-- 7
+
+
+-- ============================================================
+-- KEY CONCEPTS
+-- ============================================================
+--
+-- NOT EXISTS:
+-- Checks whether a subquery returns zero rows.
+--
+-- CORRELATED SUBQUERY:
+-- A subquery that references a column from the outer query.
+--
+-- RECURSIVE CTE:
+-- Generates rows repeatedly using previous results.
+--
+-- LEFT JOIN:
+-- Keeps all rows from the left table and returns NULL
+-- for unmatched rows from the right table.
+--
+-- IS NULL:
+-- Identifies rows with no matching employee.
+--
+-- ============================================================
+-- INTERVIEW TAKEAWAY
+-- ============================================================
+--
+-- "I use NOT EXISTS to check whether the next expected ID
+-- is missing. However, this approach cannot detect every
+-- ID in consecutive gaps. For a complete solution, I use
+-- a recursive CTE to generate the full sequence and then
+-- LEFT JOIN it with the original table to find missing IDs."
+--
+-- Note: Recursive CTE syntax and recursion limits vary
+-- across database engines. This example uses MySQL 8+
+-- compatible syntax.
+-- ============================================================
