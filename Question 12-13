@@ -1,0 +1,285 @@
+
+# SQL Interview Questions 12–13
+
+This guide covers two important SQL concepts:
+
+- **Question 12:** Calculate cumulative distribution of salaries using `CUME_DIST()`.
+- **Question 13:** Compare two tables and identify differences using `FULL OUTER JOIN` and `IS DISTINCT FROM`.
+
+These concepts are commonly used in data analytics, ETL validation, and data engineering.
+
+---
+
+## Question 12: Calculate Cumulative Distribution (CDF) of Salaries
+
+### Problem Statement
+
+Write a SQL query to calculate the cumulative distribution of employee salaries.
+
+The cumulative distribution represents the proportion of employees whose salaries are less than or equal to the current employee's salary.
+
+### Sample Data
+
+**employees**
+
+| id | name | salary |
+|---|---|---|
+| 1 | Rahul | 30000 |
+| 2 | Amit | 40000 |
+| 3 | Priya | 50000 |
+| 4 | Neha | 50000 |
+| 5 | Ravi | 60000 |
+
+### SQL Query
+
+```sql
+SELECT
+    name,
+    salary,
+    CUME_DIST() OVER (ORDER BY salary) AS salary_cdf
+FROM employees;
+```
+
+### Expected Output
+
+| name | salary | salary_cdf |
+|---|---|---|
+| Rahul | 30000 | 0.20 |
+| Amit | 40000 | 0.40 |
+| Priya | 50000 | 0.80 |
+| Neha | 50000 | 0.80 |
+| Ravi | 60000 | 1.00 |
+
+### Explanation
+
+**Step 1: ORDER BY salary**
+
+SQL arranges employees in ascending order of salary.
+
+**Step 2: CUME_DIST()**
+
+Calculates the proportion of rows having a salary less than or equal to the current salary.
+
+**Formula:**
+
+```text
+CUME_DIST =
+Number of rows with salary <= current salary
+--------------------------------------------
+Total number of rows
+```
+
+**Example:**
+
+For Rahul:
+
+```text
+1 / 5 = 0.20
+```
+
+For Amit:
+
+```text
+2 / 5 = 0.40
+```
+
+For Priya and Neha:
+
+```text
+4 / 5 = 0.80
+```
+
+Both have the same salary, so they receive the same cumulative distribution value.
+
+For Ravi:
+
+```text
+5 / 5 = 1.00
+```
+
+### Key Points
+
+- `CUME_DIST()` is a SQL window function.
+- Returns a value between 0 and 1.
+- Employees with equal salaries receive the same value.
+- Useful for salary distribution analysis, percentile-based reporting, and statistical analysis.
+
+### Interview Answer
+
+`CUME_DIST()` calculates the cumulative proportion of rows with values less than or equal to the current row's value. It is useful for analysing distributions and comparing values within datasets.
+
+---
+
+## Question 13: Compare Two Tables and Find Differences in Any Column
+
+### Problem Statement
+
+Write a SQL query to compare two tables and identify records where any column value is different or a record is missing from either table.
+
+This operation is commonly called **Data Reconciliation**.
+
+### Sample Data
+
+**table1 — Source**
+
+| id | col1 | col2 | col3 |
+|---|---|---|---|
+| 1 | Rahul | IT | 50000 |
+| 2 | Amit | HR | 40000 |
+| 3 | Priya | Finance | 60000 |
+| 4 | Neha | IT | 55000 |
+| 5 | Ravi | Sales | 45000 |
+
+**table2 — Target**
+
+| id | col1 | col2 | col3 |
+|---|---|---|---|
+| 1 | Rahul | IT | 50000 |
+| 2 | Amit | HR | 45000 |
+| 3 | Priya | Marketing | 60000 |
+| 4 | Neha | IT | 55000 |
+| 6 | Simran | Finance | 70000 |
+
+### SQL Query
+
+```sql
+SELECT *
+FROM table1 t1
+FULL OUTER JOIN table2 t2
+    ON t1.id = t2.id
+WHERE t1.id IS NULL
+   OR t2.id IS NULL
+   OR t1.col1 IS DISTINCT FROM t2.col1
+   OR t1.col2 IS DISTINCT FROM t2.col2
+   OR t1.col3 IS DISTINCT FROM t2.col3;
+```
+
+### Explanation
+
+**Step 1: FULL OUTER JOIN**
+
+```sql
+FROM table1 t1
+FULL OUTER JOIN table2 t2
+ON t1.id = t2.id
+```
+
+Combines records from both tables using the common `id` column.
+
+It includes:
+
+- Matching records from both tables.
+- Records present only in Table 1.
+- Records present only in Table 2.
+
+**Step 2: IS DISTINCT FROM**
+
+```sql
+t1.col1 IS DISTINCT FROM t2.col1
+```
+
+Checks whether two values are different.
+
+Unlike `!=`, it safely handles NULL values.
+
+| Table 1 | Table 2 | IS DISTINCT FROM |
+|---|---|---|
+| 100 | 100 | FALSE |
+| 100 | 200 | TRUE |
+| NULL | 100 | TRUE |
+| NULL | NULL | FALSE |
+
+**Step 3: OR Conditions**
+
+```sql
+WHERE t1.id IS NULL
+   OR t2.id IS NULL
+   OR t1.col1 IS DISTINCT FROM t2.col1
+   OR t1.col2 IS DISTINCT FROM t2.col2
+   OR t1.col3 IS DISTINCT FROM t2.col3
+```
+
+The `OR` operator returns a row when at least one condition is TRUE.
+
+For example:
+
+```text
+Name:       Amit = Amit       → FALSE
+Department: HR = HR           → FALSE
+Salary:     40000 != 45000    → TRUE
+
+FALSE OR FALSE OR TRUE = TRUE
+```
+
+Therefore, Amit appears in the result.
+
+The ID checks also ensure unmatched records are returned, even if all compared non-key columns are NULL.
+
+### Expected Output
+
+| id | Difference |
+|---|---|
+| 2 | Salary changed from 40000 to 45000 |
+| 3 | Department changed from Finance to Marketing |
+| 5 | Record missing from Table 2 |
+| 6 | Record missing from Table 1 |
+
+IDs 1 and 4 are excluded because their records match.
+
+### Real-World Data Engineering Use Case
+
+Consider an ETL pipeline:
+
+```text
+Source Database
+      |
+      v
+Azure Data Factory
+      |
+      v
+Azure Data Lake
+      |
+      v
+Azure Databricks
+      |
+      v
+Target Delta Table
+```
+
+After loading data into the target Delta table, data engineers perform reconciliation to verify:
+
+1. All source records have been loaded.
+2. No unexpected records exist in the target.
+3. Column values match between source and target.
+4. NULL values are handled correctly.
+5. Data transformations have not introduced unexpected differences.
+
+### Key Points
+
+- `FULL OUTER JOIN` includes matched and unmatched records.
+- `IS DISTINCT FROM` performs NULL-safe comparisons.
+- `OR` identifies rows with at least one mismatch.
+- Business keys are used to match corresponding records.
+- This example assumes `id` is unique and non-NULL in each table.
+- All relevant non-key columns must be included in the comparison.
+- Useful for ETL validation, data quality testing, migration verification, and source-to-target reconciliation.
+
+### Interview Answer
+
+To compare two tables, I use a `FULL OUTER JOIN` on the business key to include matched and unmatched records. Then I apply `IS DISTINCT FROM` to compare each column, including NULL values. I use `OR` conditions to identify rows where at least one value differs, and explicit key checks to detect missing records.
+
+---
+
+## Summary
+
+| Concept | Purpose |
+|---|---|
+| `CUME_DIST()` | Calculates cumulative distribution |
+| `OVER (ORDER BY)` | Defines ordering for a window calculation |
+| `FULL OUTER JOIN` | Combines matching and unmatched rows |
+| `IS DISTINCT FROM` | Performs NULL-safe value comparison |
+| `OR` | Returns rows when any condition is TRUE |
+| Data Reconciliation | Validates consistency between datasets |
+
+**Topics:** SQL, Window Functions, Cumulative Distribution, FULL OUTER JOIN, Data Reconciliation, Data Quality, ETL Validation.
+
