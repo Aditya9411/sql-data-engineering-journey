@@ -1,0 +1,98 @@
+# SQL: Find Customers Who Have Never Made a Purchase
+
+## Problem Statement
+Find all customers who have **no matching sales records** in the `sales` table.
+
+## Sample Data
+
+**customers**
+
+| customer_id | name |
+|---|---|
+| 1 | Alice |
+| 2 | Bob |
+| 3 | Charlie |
+| 4 | Diana |
+
+**sales**
+
+| sale_id | customer_id | amount |
+|---|---|---|
+| 101 | 1 | 200 |
+| 102 | 3 | 150 |
+| 103 | 1 | 80 |
+
+## SQL Query
+
+```sql
+SELECT c.customer_id, c.name
+FROM customers c
+LEFT JOIN sales s ON c.customer_id = s.customer_id
+WHERE s.sale_id IS NULL;
+```
+
+## How It Works
+
+1. `FROM customers c` starts with all customers.
+2. `LEFT JOIN sales s ON c.customer_id = s.customer_id` matches sales to each customer. Customers without sales are still included, with `NULL` values for sales columns.
+3. `WHERE s.sale_id IS NULL` keeps only customers with no matching sale.
+4. `SELECT c.customer_id, c.name` returns their IDs and names.
+
+## Expected Output
+
+| customer_id | name |
+|---|---|
+| 2 | Bob |
+| 4 | Diana |
+
+## Create Sample Tables and Test
+
+```sql
+CREATE TABLE customers (
+    customer_id INT PRIMARY KEY,
+    name VARCHAR(100)
+);
+
+CREATE TABLE sales (
+    sale_id INT PRIMARY KEY,
+    customer_id INT,
+    amount DECIMAL(10, 2)
+);
+
+INSERT INTO customers (customer_id, name) VALUES
+(1, 'Alice'), (2, 'Bob'), (3, 'Charlie'), (4, 'Diana');
+
+INSERT INTO sales (sale_id, customer_id, amount) VALUES
+(101, 1, 200), (102, 3, 150), (103, 1, 80);
+
+SELECT c.customer_id, c.name
+FROM customers c
+LEFT JOIN sales s ON c.customer_id = s.customer_id
+WHERE s.sale_id IS NULL;
+```
+
+## Interview Tip
+This is an **anti-join pattern**: a `LEFT JOIN` followed by an `IS NULL` filter. It is often used to find missing relationships, such as customers without orders or employees without assignments.
+
+**Alternative using `NOT EXISTS`:**
+
+```sql
+SELECT c.customer_id, c.name
+FROM customers c
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM sales s
+    WHERE s.customer_id = c.customer_id
+);
+```
+
+**Note:** This `LEFT JOIN` pattern assumes `sales.sale_id` is non-null for real sales (as in the sample schema). Checking `s.customer_id IS NULL` is another common option when that join key is non-null for matched rows.
+
+
+ 
+14. Write a query to rank employees based on salary 
+with ties handled properly. 
+SELECT name, salary, 
+       RANK() OVER (ORDER BY salary DESC) AS 
+salary_rank 
+FROM employees; 
