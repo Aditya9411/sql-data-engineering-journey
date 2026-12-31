@@ -1,0 +1,42 @@
+Day -17 -- Trino SQL Practice: JSON_ARRAYAGG
+-- Note: Run in a catalog/schema that supports CREATE TABLE and INSERT.
+-- If the table already exists, skip CREATE TABLE and INSERT.
+
+CREATE TABLE employees (
+    employee_id INTEGER,
+    name VARCHAR,
+    department_id INTEGER
+);
+
+INSERT INTO employees (employee_id, name, department_id)
+VALUES
+    (1, 'Rahul', 101),
+    (2, 'Priya', 102),
+    (3, 'Amit', 101),
+    (4, 'Sneha', 103),
+    (5, 'Rohit', 102),
+    (6, 'Neha', 101),
+    (7, 'Karan', 103),
+    (8, 'Pooja', 102);
+
+-- Aggregate names into one JSON array per department.
+-- Array order is not guaranteed without ORDER BY.
+SELECT
+    department_id,
+    JSON_ARRAYAGG(name) AS employee_names
+FROM employees
+GROUP BY department_id
+ORDER BY department_id;
+
+-- Alternative: explicit employee ordering, returning a JSON value.
+SELECT
+    department_id,
+    CAST(ARRAY_AGG(name ORDER BY employee_id) AS JSON) AS employee_names
+FROM employees
+GROUP BY department_id
+ORDER BY department_id;
+
+-- Example output (order shown for illustration):
+-- 101 | ["Rahul", "Amit", "Neha"]
+-- 102 | ["Priya", "Rohit", "Pooja"]
+-- 103 | ["Sneha", "Karan"]
